@@ -4,7 +4,7 @@
     ".write": false,
     "angoffRoomsV2": {
       "$room": {
-        ".write": "auth != null && $room.matches(/^[0-9a-f]{32}$/) && !data.exists() && newData.child('adminUid').val() === auth.uid && newData.child('config').exists() && !newData.child('ratings').exists() && !newData.child('claims').exists() && !newData.child('final').exists()",
+        ".write": "auth != null && $room.matches(/^[0-9a-f]{32}$/) && !data.exists() && newData.child('adminUid').val() === auth.uid && newData.child('config').exists() && !newData.child('ratings').exists() && !newData.child('claims').exists() && !newData.child('final').exists() && newData.child('config').child('n').val() <= 30",
         ".validate": "newData.hasChildren(['adminUid','config'])",
         "adminUid": {
           ".read": "auth != null && $room.matches(/^[0-9a-f]{32}$/)",
@@ -21,7 +21,7 @@
             ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 20"
           },
           "n": {
-            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 50"
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && (newData.val() <= 30 || (data.isNumber() && data.val() > 30 && data.val() <= 50 && newData.val() === data.val()))"
           },
           "round": {
             ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 3"
@@ -49,6 +49,12 @@
           },
           "locked": {
             ".validate": "newData.isBoolean()"
+          },
+          "dummy": {
+            ".validate": "newData.hasChildren()",
+            "$q": {
+              ".validate": "$q.matches(/^q([1-9]|[1-4][0-9]|50)$/) && newData.val() === true"
+            }
           }
         },
         "claims": {
@@ -72,7 +78,7 @@
               "$r": {
                 ".validate": "$r.matches(/^r[1-3]$/) && newData.hasChildren()",
                 "$q": {
-                  ".write": "auth != null && root.child('angoffRoomsV2').child($room).child('adminUid').exists() && root.child('angoffRoomsV2').child($room).child('config').child('locked').val() !== true && ((root.child('angoffRoomsV2').child($room).child('config').child('seats').exists() && root.child('angoffRoomsV2').child($room).child('config').child('seats').child($g).child($m).val() === true) || (!root.child('angoffRoomsV2').child($room).child('config').child('seats').exists() && $g.matches(/^g[1-4]$/) && $m.matches(/^m[1-7]$/))) && root.child('angoffRoomsV2').child($room).child('claims').child($g).child($m).val() === auth.uid && $g.matches(/^g([1-9]|10)$/) && $m.matches(/^m([1-9]|1[0-9]|20)$/) && $r.matches(/^r[1-3]$/) && $q.matches(/^q([1-9]|[1-4][0-9]|50)$/)",
+                  ".write": "auth != null && root.child('angoffRoomsV2').child($room).child('adminUid').exists() && root.child('angoffRoomsV2').child($room).child('config').child('locked').val() !== true && ((root.child('angoffRoomsV2').child($room).child('config').child('seats').exists() && root.child('angoffRoomsV2').child($room).child('config').child('seats').child($g).child($m).val() === true) || (!root.child('angoffRoomsV2').child($room).child('config').child('seats').exists() && $g.matches(/^g[1-4]$/) && $m.matches(/^m[1-7]$/))) && root.child('angoffRoomsV2').child($room).child('claims').child($g).child($m).val() === auth.uid && $g.matches(/^g([1-9]|10)$/) && $m.matches(/^m([1-9]|1[0-9]|20)$/) && $r.matches(/^r[1-3]$/) && $q.matches(/^q([1-9]|[1-4][0-9]|50)$/) && root.child('angoffRoomsV2').child($room).child('config').child('dummy').child($q).val() !== true",
                   ".validate": "$q.matches(/^q([1-9]|[1-4][0-9]|50)$/) && newData.hasChildren(['a','b','c'])",
                   "a": {
                     ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && newData.val() % 5 === 0"
@@ -139,6 +145,15 @@
           },
           "$other": {
             ".validate": false
+          },
+          "testN": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 50 && newData.val() >= newData.parent().child('n').val()"
+          },
+          "dummy": {
+            ".validate": "newData.hasChildren()",
+            "$q": {
+              ".validate": "$q.matches(/^q([1-9]|[1-4][0-9]|50)$/) && newData.val() === true"
+            }
           }
         }
       }

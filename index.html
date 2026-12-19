@@ -55,6 +55,7 @@ main{padding:24px 0 48px}
 .note{color:var(--mute);font-size:15px;margin:10px 0 0}
 .warnbar{background:var(--acc);color:#fff;padding:16px;font-weight:700;text-align:center}
 button:disabled{cursor:default} .seg button:disabled{opacity:.45} #notice a{color:var(--acc);font-weight:700}
+.tbl tr.dummy-row td,.tbl tr.dummy-row.curq td{background:#e9e7e4;color:var(--mute)}.tbl tr.dummy-row select:disabled{background:#dedbd7;color:var(--mute);border-color:transparent}.tbl tr.dummy-row .bt{opacity:.7;cursor:default}.tbl tr.dummy-row .q small{color:var(--mute);font-weight:700}
 </style>
 </head>
 <body>
@@ -86,7 +87,7 @@ button:disabled{cursor:default} .seg button:disabled{opacity:.45} #notice a{colo
 
 </div></main>
 <script src="firebase-config.js"></script>
-<script src="angoff-firebase.js?v=20261219-dynamic1"></script>
+<script src="angoff-firebase.js?v=20261219-dummy3"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -102,6 +103,7 @@ const recFull=rec=>!!rec&&K.every(x=>okv(rec[x])!==null);
 const owner=(g,m)=>claims?.['g'+g]?.['m'+m]||null;
 const available=(g,m)=>!owner(g,m)||owner(g,m)===A.user();
 const seatKey=(s=me)=>s?'angoff-drafts:'+A.roomId()+':'+A.user()+':'+s.g+':'+s.m:null;
+const hasPendingDraft=()=>Object.keys(draft).some(k=>{const q=+k.split('-')[1];return cfg&&q<=cfg.n&&!A.isDummy(cfg,q)});
 function rememberDraft(){try{const k=seatKey();if(k)localStorage.setItem(k,JSON.stringify(draft))}catch(e){}}
 function restoreDraft(){for(const k of Object.keys(draft))delete draft[k];try{
  let saved=JSON.parse(localStorage.getItem(seatKey())||'{}');for(const [k,v] of Object.entries(saved)){if(/^[1-3]-(?:[1-9]|[1-4][0-9]|50)$/.test(k)&&v&&typeof v==='object')draft[k]=Object.fromEntries(K.map(c=>[c,okv(v[c])]))}
@@ -147,7 +149,7 @@ $('start').onclick=async()=>{
 };
 $('change').onclick=async()=>{
  if(!me||cfg.locked||busy.size||bulk||!connected){$('allmsg').textContent='저장이 끝나고 서버에 연결된 후 자리를 변경하세요.';return}
- if(Object.keys(draft).length&&!confirm('저장하지 않은 점수가 있습니다. 자리를 바꾸면 사라집니다. 계속할까요?'))return;
+ if(hasPendingDraft()&&!confirm('저장하지 않은 점수가 있습니다. 자리를 바꾸면 사라집니다. 계속할까요?'))return;
  if(!confirm('현재 자리를 해제하고 다른 자리를 선택하시겠습니까? 이미 저장한 점수는 남습니다.'))return;
  const old={...me},oldKey=seatKey(old);
  try{await A.release(old.g,old.m);try{localStorage.removeItem(oldKey)}catch(e){};if(me&&me.g===old.g&&me.m===old.m)dropSeat();pickG=old.g;pickM=old.m;render(true)}
@@ -164,6 +166,14 @@ function renderTabs(){
 }
 $('rtabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;viewR=+b.dataset.r;$('allmsg').textContent='';render(true)};
 function paintRow(q){
+ const dummy=A.isDummy(cfg,q),tr=$('tr'+q);
+ tr.classList.toggle('dummy-row',dummy);
+ if(dummy){
+  K.forEach(x=>{const el=$(`s${q}-${x}`);el.value='';el.disabled=true;el.title='더미 문항 — 입력 제외'});
+  const bt=$('bt'+q);bt.textContent='입력 제외';bt.className='bt';bt.disabled=true;bt.setAttribute('aria-label',`문항 ${q} 더미 입력 제외`);
+  tr.classList.remove('saved','bad');setSave(q,'더미 문항','');return;
+ }
+ K.forEach(x=>{$(`s${q}-${x}`).title=''});
  const id=dk(q),rec=myRec(q,viewR),d=cfg.locked?null:draft[id],editing=!!d||!recFull(rec),saving=busy.has(id);
  K.forEach(x=>{const el=$(`s${q}-${x}`);const v=d?d[x]:(rec?okv(rec[x]):null);el.value=v===null||v===undefined?'':String(v);el.disabled=cfg.locked||!mineReady||!editing||saving});
  const bt=$('bt'+q);bt.textContent=cfg.locked?'마감':editing?'저장':'수정';bt.className='bt '+(editing?'save':'edit');bt.disabled=cfg.locked||!mineReady||saving;
@@ -190,13 +200,15 @@ function render(force){
  $('who-dot').style.background=`var(--g${me.g})`;renderTabs();
  let done=0,pend=0;const act=document.activeElement;
  for(let q=1;q<=cfg.n;q++){
-  $('nq'+q).textContent=(q===cfg.item&&viewR===cfg.round)?'진행 중':'';
+  const d=A.isDummy(cfg,q),current=q===cfg.item&&viewR===cfg.round;
+  $('nq'+q).textContent=d?(current?'더미 · 진행 중':'더미 · 평가 제외'):(current?'진행 중':'');
   $('tr'+q).classList.toggle('curq',q===cfg.item&&viewR===cfg.round);
-  if(force||!(act&&act.dataset&&+act.dataset.q===q&&act.tagName==='SELECT'))paintRow(q);
+  if(d||force||!(act&&act.dataset&&+act.dataset.q===q&&act.tagName==='SELECT'))paintRow(q);
+  if(d)continue;
   if(recFull(myRec(q,viewR))&&(cfg.locked||!draft[dk(q)])&&!busy.has(dk(q)))done++;
   if(draft[dk(q)])pend++;
  }
- $('prog').textContent=`${viewR}라운드 저장 완료: ${done} / ${cfg.n}문항`+(pend?` · ${cfg.locked?'확정에 반영되지 않은':'저장 안 한'} 문항 ${pend}개`:'');
+ $('prog').textContent=`${viewR}라운드 저장 완료: ${done} / ${A.scoredQuestions(cfg).length}평가 문항 (더미 ${A.dummyQuestions(cfg).length}개 제외)`+(pend?` · ${cfg.locked?'확정에 반영되지 않은':'저장 안 한'} 문항 ${pend}개`:'');
  $('saveall').disabled=cfg.locked||!mineReady||!pend||bulk||busy.size>0;
  $('change').disabled=cfg.locked||busy.size>0||bulk;
  if(jump&&viewR===cfg.round){const tr=$('tr'+cfg.item);if(tr&&tr.scrollIntoView)tr.scrollIntoView({block:'center'})}
@@ -211,7 +223,7 @@ function readRow(q){const o={};K.forEach(x=>{const v=$(`s${q}-${x}`).value;o[x]=
 function setDraft(q,r,vals){draft[dk(q,r)]={...vals};delete errors[dk(q,r)];rememberDraft()}
 function markError(q,r,t){errors[dk(q,r)]=t;if(r===viewR&&$('sv'+q))setSave(q,t,'err')}
 async function save(q,r=viewR){
- if(!me||!cfg||cfg.locked||!mineReady||busy.has(dk(q,r)))return false;
+ if(!me||!cfg||cfg.locked||A.isDummy(cfg,q)||!mineReady||busy.has(dk(q,r)))return false;
  const id=dk(q,r),vals=draft[id]||(r===viewR?readRow(q):null);
  if(!recFull(vals)){markError(q,r,'세 칸 모두 고르세요');return false}
  if(!connected){setDraft(q,r,vals);markError(q,r,'연결 후 다시 저장');return false}
@@ -224,17 +236,17 @@ async function save(q,r=viewR){
 }
 $('rows').addEventListener('change',e=>{
  const s=e.target.closest('select');if(!s||!me||cfg.locked||!mineReady)return;
- const q=+s.dataset.q;if(busy.has(dk(q)))return;setDraft(q,viewR,readRow(q));paintRow(q);render(false)
+ const q=+s.dataset.q;if(A.isDummy(cfg,q)||busy.has(dk(q)))return;setDraft(q,viewR,readRow(q));paintRow(q);render(false)
 });
 $('rows').addEventListener('click',async e=>{
- const b=e.target.closest('button.bt');if(!b||b.disabled||!me||cfg.locked)return;const q=+b.dataset.q,r=viewR;
+ const b=e.target.closest('button.bt');if(!b||b.disabled||!me||cfg.locked)return;const q=+b.dataset.q,r=viewR;if(A.isDummy(cfg,q))return;
  if(b.classList.contains('edit')){const rec=myRec(q,r);setDraft(q,r,Object.fromEntries(K.map(x=>[x,okv(rec[x])])));paintRow(q);render(false);$(`s${q}-c`).focus();return}
  await save(q,r);
 });
 $('saveall').onclick=async()=>{
  if(!me||cfg.locked||!mineReady||bulk||busy.size)return;
  const r=viewR,s={...me},epoch=seatEpoch,rows={},bad=[];
- for(const k of Object.keys(draft).filter(k=>k.startsWith(r+'-'))){const q=+k.split('-')[1];if(q>cfg.n)continue;if(recFull(draft[k]))rows[q]={...draft[k]};else{bad.push(q);markError(q,r,'세 칸 모두 고르세요')}}
+ for(const k of Object.keys(draft).filter(k=>k.startsWith(r+'-'))){const q=+k.split('-')[1];if(q>cfg.n||A.isDummy(cfg,q))continue;if(recFull(draft[k]))rows[q]={...draft[k]};else{bad.push(q);markError(q,r,'세 칸 모두 고르세요')}}
  if(!connected){$('allmsg').textContent='서버 연결 후 다시 저장하세요. 입력은 임시 보관됩니다.';return}
  const qs=Object.keys(rows).map(Number);if(!qs.length){$('allmsg').textContent='저장할 수 있는 완성 문항이 없습니다.';return}
  bulk=true;qs.forEach(q=>busy.add(dk(q,r)));$('allmsg').textContent='전송 중…';render(true);
@@ -245,7 +257,7 @@ $('saveall').onclick=async()=>{
  }catch(e){if(epoch===seatEpoch){qs.forEach(q=>markError(q,r,'전송 실패 – 다시 저장'));$('allmsg').textContent='일괄 저장 실패: '+A.err(e)}}
  finally{if(epoch===seatEpoch){bulk=false;qs.forEach(q=>busy.delete(dk(q,r)));render(true)}}
 };
-addEventListener('beforeunload',e=>{if(Object.keys(draft).length||busy.size){e.preventDefault();e.returnValue=''}});
+addEventListener('beforeunload',e=>{if(hasPendingDraft()||busy.size){e.preventDefault();e.returnValue=''}});
 /* ---------- 변경 이벤트 동기화 (기존 /api/data와 폴링 제거) ---------- */
 async function boot(){
  const id=A.getRoomId();
