@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수준설정 진행자</title>
+<style>
+:root{--bg:#e7e4df;--panel:#fff;--ink:#141210;--mute:#6b655e;--line:#cfc9c1;--acc:#c8371e;--warn:#fbe3d9;--ok:#1f6f78;
+--g1:#d1352b;--g2:#e08600;--g3:#2e8b3e;--g4:#1f66c2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Malgun Gothic","맑은 고딕",system-ui,sans-serif}
+h1,h2,h3{margin:0;line-height:1.15}button,select,input{font:inherit;color:inherit}
+button{min-height:42px;padding:0 14px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}header{background:var(--ink);color:var(--bg);padding:18px 0}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header h1{font-size:26px}
+#status{font-size:14px;padding:5px 12px;border:1px solid currentColor;border-radius:99px;opacity:.9}
+main{padding:24px 0 48px}.card{background:var(--panel);padding:22px;border-radius:10px;margin-bottom:16px}.note{font-size:15px;color:var(--mute);margin:10px 0 0}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-width:44px;padding:0 10px}.seg button small{font-size:11px;display:block;color:var(--ok);line-height:1.15}.seg button.on small{color:#b6eee6}
+input,select{border:1px solid var(--line);border-radius:6px;padding:9px;background:var(--bg)}a{color:var(--acc)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.stat{background:#f3f6f5;border-top:4px solid var(--ink);padding:14px 16px}.stat strong{font-size:34px;display:block;line-height:1.2}.stat small{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}.group{border:1px solid var(--line);border-left:6px solid var(--gc);padding:10px;border-radius:6px}
+.group h3{font-size:17px;margin-bottom:7px}.members{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.member{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:50%;font-weight:700;font-size:12px;border:1px solid var(--line);background:var(--bg)}.member.claimed{border:2px solid var(--gc);background:white}.member.done{background:var(--gc);color:white;border-color:var(--gc)}
+table{width:100%;border-collapse:collapse;background:var(--panel)}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center}th{font-size:14px;color:var(--mute);border-bottom:2px solid var(--ink)}td:first-child,th:first-child{text-align:left}
+.dot{width:100%;display:block}.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;align-items:center;margin:8px 0}.legend label{display:flex;gap:6px;align-items:center}.legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.chart{border:1px solid var(--line);border-radius:7px;padding:13px;margin-top:12px}.chart h3{font-size:18px}.scroll{overflow:auto}
+.warn{background:var(--warn);padding:10px;border-radius:6px;font-weight:700}.msg{color:var(--mute);font-size:15px}.err{color:var(--acc)}[hidden]{display:none!important}
+@media(max-width:720px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:14px}.member{font-size:11px}th,td{padding:6px 4px}.cols{grid-template-columns:1fr}}
+</style></head><body>
+<header><div class="wrap"><h1>수준설정 진행자</h1><span id="status">연결 중…</span></div></header>
+<main><div class="wrap">
+<section id="setup" class="card"><h2>협의방 만들기</h2><p id="setup-msg" class="note">4모둠 × 7명 · 3라운드 · 위원 입력 화면과 실시간 연결</p>
+<div class="bar"><label>문항 수 <input id="n" type="number" min="1" max="50" value="20" style="width:90px"></label><button class="pri" id="create" disabled>새 협의방 만들기</button></div>
+<p class="note" id="setup-err" role="alert"></p></section>
+<div id="dash" hidden>
+<section class="card"><div class="bar" style="margin-top:0;justify-content:space-between"><h2>진행 및 판정 현황</h2><button id="copy" class="pri">위원용 링크 복사</button></div>
+<div class="bar"><label for="room-link">참여 주소</label><input id="room-link" readonly style="flex:1;min-width:180px"><button id="new-room">새 협의방</button></div>
+<div class="bar"><b>진행 라운드</b><div class="seg" id="rounds"></div></div>
+<div class="bar" style="align-items:flex-start"><b>진행 문항</b><div class="seg" id="items" style="flex:1"></div></div>
+<div class="bar"><label>문항 수 <input id="edit-n" min="1" max="50" type="number" style="width:90px"></label><button id="apply-n">변경</button><span class="msg" id="action-msg" role="status"></span></div>
+<p class="note">라운드와 문항을 변경하면 위원 화면에 진행 중 표시가 반영됩니다. 위원의 입력·수정은 원본과 같이 이전 라운드도 가능합니다.</p>
+<div class="cols"><div class="stat"><small>자리 선택</small><strong id="joined">0 / 28</strong></div><div class="stat"><small>현재 문항 저장 완료</small><strong id="done">0 / 28</strong></div><div class="stat"><small>현재 라운드 저장 문항</small><strong id="round-done">0</strong></div></div>
+<div class="grid" id="groups"></div><p class="note">회색: 미참여 · 테두리: 자리 선택 · 모둠 색: 현재 문항 저장 완료</p>
+<div class="bar"><label>위원 자리 해제 <select id="release-seat"></select></label><button id="release">자리 해제</button></div>
+</section>
+<section class="card"><div class="bar" style="margin-top:0;justify-content:space-between"><h2 id="result-title">라운드 결과</h2><span id="result-count" class="msg"></span></div>
+<div class="legend" id="legend"></div><div id="charts"></div>
+</section>
+<section class="card"><h2>최종 분할점수 (잠정)</h2><p class="note">문항별 최신 응답 라운드의 중앙값을 평균합니다. 모든 문항과 위원 응답이 확정되기 전에는 잠정값입니다.</p>
+<div class="cols" id="cuts"></div><div class="scroll"><table id="final-table"></table></div>
+<div class="bar"><button class="pri" id="export">전체 자료 CSV 다운로드</button><button id="copy-csv">CSV 복사</button><button id="reset">전체 판정 자료 삭제</button></div><p id="export-msg" class="note" role="status"></p></section>
+</div></div></main>
+<script src="firebase-config.js"></script><script src="angoff-firebase.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),A=window.Angoff;
+const K=[{k:'c',name:'4↔3수준 경계',s:'4↔3'},{k:'b',name:'3↔2수준 경계',s:'3↔2'},{k:'a',name:'2↔1수준 경계',s:'2↔1'}],groups=[1,2,3,4],members=[1,2,3,4,5,6,7];
+let cfg=null,records=[],claims={},connected=false,allowed=false,busy=false,show=new Set(groups),raf=false;
+let owner=null;
+const seatOwner=(g,m)=>claims?.['g'+g]?.['m'+m];
+const fmt=x=>x==null?'–':(Math.round(x*10)/10).toString();
+const median=a=>{a=[...a].sort((x,y)=>x-y);return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null};
+const stats=a=>a.length?{min:Math.min(...a),max:Math.max(...a),med:median(a),n:a.length}:null;
+const recordsFor=(q,r)=>records.filter(x=>x.q===q&&x.r===r);
+const say=t=>$('action-msg').textContent=t;
+function syncStatus(){$('status').textContent=connected?'● 실시간 연결됨':'연결 중 또는 끊김 — 재연결 대기';$('create').disabled=!connected||busy;if(cfg)schedule()}
+function fail(e){$('status').textContent='연결 오류';$('setup-err').textContent=A.err(e);$('setup').hidden=false;$('dash').hidden=true;allowed=false}
+function schedule(){if(raf)return;raf=true;requestAnimationFrame(()=>{raf=false;render()})}
+function link(){const u=new URL('index.html',location.href);u.hash='room='+A.roomId();return u.href}
+async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
+$('copy').onclick=async()=>{if(await copy(link()))say('위원용 링크를 복사했습니다.');else{$('room-link').select();say('선택된 링크를 Ctrl+C로 복사하세요.')}};
+$('new-room').onclick=()=>{if(confirm('현재 자료는 보존됩니다. 새 방을 만드실까요?')){location.href='admin.html'}};
+function seg(el,n,cur,kind){
+ const h=Array.from({length:n},(_,i)=>{let v=i+1,t=kind==='round'?v+'라운드':v;let c=kind==='item'?recordsFor(v,cfg.round).length:0;return `<button data-v="${v}" class="${cur===v?'on':''}" ${!connected||busy?'disabled':''}>${t}${kind==='item'&&c===28?'<small>✓</small>':''}</button>`}).join('');
+ if(el.innerHTML!==h)el.innerHTML=h;
+}
+async function change(patch){
+ if(!allowed||!connected||busy)return;let next={...cfg,...patch};busy=true;schedule();
+ try{await A.setConfig(next);cfg=next;say('진행 정보를 반영했습니다.');}
+ catch(e){say('변경 실패: '+A.err(e))}
+ finally{busy=false;schedule()}
+}
+$('rounds').onclick=e=>{const b=e.target.closest('button');if(b)change({round:+b.dataset.v})};
+$('items').onclick=e=>{const b=e.target.closest('button');if(b)change({item:+b.dataset.v})};
+$('apply-n').onclick=()=>{const n=+$('edit-n').value;if(!A.validQuestion(n)){say('문항 수는 1~50이어야 합니다.');return}if(n<cfg.n&&!confirm('숨겨지는 문항의 기존 자료는 DB에 보존되지만 현재 결과에서 제외됩니다. 진행할까요?'))return;change({n,item:Math.min(n,cfg.item)})};
+function renderSeats(){
+ const now=recordsFor(cfg.item,cfg.round);$('joined').textContent=groups.reduce((s,g)=>s+members.filter(m=>seatOwner(g,m)).length,0)+' / 28';
+ $('done').textContent=now.length+' / 28';$('round-done').textContent=records.filter(x=>x.r===cfg.round&&x.q<=cfg.n).length+' / '+(28*cfg.n);
+ $('groups').innerHTML=groups.map(g=>`<div class="group" style="--gc:var(--g${g})"><h3>${g}모둠 · ${now.filter(x=>x.g===g).length}/7</h3><div class="members">${members.map(m=>`<span class="member ${now.some(x=>x.g===g&&x.m===m)?'done':seatOwner(g,m)?'claimed':''}" title="${g}모둠 위원 ${m}">${m}</span>`).join('')}</div></div>`).join('');
+ const select=$('release-seat'),prev=select.value,html=groups.flatMap(g=>members.filter(m=>seatOwner(g,m)).map(m=>`<option value="${g}-${m}">${g}모둠 위원 ${m}</option>`)).join('');
+ if(select.innerHTML!==html){select.innerHTML=html;if(Array.from(select.options).some(o=>o.value===prev))select.value=prev}
+ $('release').disabled=!connected||busy||!select.value;
+}
+$('release').onclick=async()=>{const [g,m]=$('release-seat').value.split('-').map(Number);if(!confirm(g+'모둠 위원 '+m+'의 자리를 해제할까요? 저장된 판정값은 유지됩니다.'))return;try{await A.release(g,m);say('자리를 해제했습니다.')}catch(e){say(A.err(e))}};
+function legend(){
+ $('legend').innerHTML=groups.map(g=>`<label><input type="checkbox" data-g="${g}" ${show.has(g)?'checked':''}><i style="background:var(--g${g})"></i>${g}모둠</label>`).join('')+'<span class="msg">색: 모둠 · 점 안 숫자: 위원 · 검은 선: 중앙값 · 회색 띠: 범위 (통계는 전체 응답)</span>';
+}
+$('legend').onchange=e=>{let g=+e.target.dataset.g;if(!g)return;e.target.checked?show.add(g):show.delete(g);drawCharts()};
+function svgDot(rows){
+ const W=1000,L=85,R=30,step=14,rr=6.5,X=v=>L+(W-L-R)*v/100;
+ const sets=K.map(k=>{const seen={};let pts=rows.filter(x=>show.has(x.g)).map(x=>{let v=x[k.k];return {...x,v,p:seen[v]=(seen[v]||0)+1}});let st=stats(rows.map(x=>x[k.k]));return {k,pts,st,h:Math.max(68,...pts.map(p=>p.p*step+40))}});
+ const H=sets.reduce((s,r)=>s+r.h,0)+32;let h='',y=0;
+ for(let t=0;t<=100;t+=10)h+=`<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H-22}" stroke="#cfc9c1"/><text x="${X(t)}" y="${H-5}" fill="#6b655e" font-size="14" text-anchor="middle">${t}</text>`;
+ for(let r of sets){let base=y+r.h-14;h+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#cfc9c1"/><text x="5" y="${base-5}" font-size="16" font-weight="700">${r.k.s}</text>`;
+  if(r.st){h+=`<rect x="${X(r.st.min)-8}" y="${base-9}" width="${X(r.st.max)-X(r.st.min)+16}" height="18" rx="8" fill="#e7e4df"/><line x1="${X(r.st.med)}" x2="${X(r.st.med)}" y1="${y+18}" y2="${base+10}" stroke="#141210" stroke-width="3"/><text x="${Math.max(L+30,Math.min(W-R-30,X(r.st.med)))}" y="${y+14}" font-size="13" font-weight="700" text-anchor="middle">중앙 ${fmt(r.st.med)}</text>`;
+   for(let p of r.pts){let cy=base-(p.p-1)*step;h+=`<circle cx="${X(p.v)}" cy="${cy}" r="${rr}" style="fill:var(--g${p.g})" stroke="white"><title>${p.g}모둠 위원 ${p.m}: ${p.v}</title></circle><text x="${X(p.v)}" y="${cy+3.4}" fill="white" font-size="9" text-anchor="middle">${p.m}</text>`}
+  }else h+=`<text x="${X(50)}" y="${base-4}" font-size="14" text-anchor="middle" fill="#6b655e">자료 없음</text>`;y+=r.h;
+ }
+ return `<svg class="dot" role="img" aria-label="수준 경계별 점도표" viewBox="0 0 ${W} ${H}">${h}</svg>`
+}
+function drawCharts(){
+ $('result-title').textContent=`문항 ${cfg.item} · ${cfg.round}라운드 결과`;$('result-count').textContent=recordsFor(cfg.item,cfg.round).length+'/28명 저장';
+ let html='';
+ for(let r=cfg.round;r>=1;r--){const rows=recordsFor(cfg.item,r);html+=`<div class="chart"><h3>${r}라운드${r===cfg.round?' (진행 중)':''}</h3>${svgDot(rows)}<div class="scroll"><table><thead><tr><th>경계</th><th>최저</th><th>중앙값</th><th>최고</th><th>범위</th><th>응답</th></tr></thead><tbody>${K.map(k=>{let s=stats(rows.map(x=>x[k.k]));return `<tr><td>${k.name}</td><td>${fmt(s?.min)}</td><td><b>${fmt(s?.med)}</b></td><td>${fmt(s?.max)}</td><td>${fmt(s?s.max-s.min:null)}</td><td>${s?.n||0}명</td></tr>`}).join('')}</tbody></table></div></div>`}
+ $('charts').innerHTML=html;
+}
+function calc(){
+ let per=Array.from({length:cfg.n},(_,i)=>{let q=i+1,r=[3,2,1].find(r=>recordsFor(q,r).length)||0,rows=recordsFor(q,r);return {q,r,n:rows.length,v:Object.fromEntries(K.map(k=>[k.k,median(rows.map(x=>x[k.k]))]))}});
+ let cuts=K.map(k=>{let a=per.map(x=>x.v[k.k]).filter(v=>v!=null);return {name:k.name,value:a.length?a.reduce((s,v)=>s+v,0)/a.length:null,n:a.length}});
+ return {per,cuts}
+}
+function renderFinal(){
+ const {per,cuts}=calc();
+ $('cuts').innerHTML=cuts.map(c=>`<div class="stat"><small>${c.name}</small><strong>${fmt(c.value)}</strong><small>${c.n}/${cfg.n}문항 반영</small></div>`).join('');
+ $('final-table').innerHTML='<thead><tr><th>문항</th><th>반영 라운드</th><th>응답</th>'+K.map(k=>'<th>'+k.s+'</th>').join('')+'</tr></thead><tbody>'+per.map(p=>`<tr><td>${p.q}</td><td>${p.r?p.r+'라운드':'–'}</td><td>${p.n}/28</td>${K.map(k=>'<td>'+fmt(p.v[k.k])+'</td>').join('')}</tr>`).join('')+'</tbody>';
+}
+function render(){
+ if(!cfg||!allowed)return;
+ seg($('rounds'),3,cfg.round,'round');seg($('items'),cfg.n,cfg.item,'item');if(document.activeElement!==$('edit-n'))$('edit-n').value=cfg.n;
+ $('apply-n').disabled=!connected||busy;$('reset').disabled=!connected||busy;renderSeats();drawCharts();renderFinal();
+}
+function csv(){return '문항,라운드,모둠,위원,4↔3경계,3↔2경계,2↔1경계\n'+[...records].sort((a,b)=>a.q-b.q||a.r-b.r||a.g-b.g||a.m-b.m).map(x=>[x.q,x.r,x.g,x.m,x.c,x.b,x.a].join(',')).join('\n')}
+$('export').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\uFEFF',csv()],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='수준설정_전체판정.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('export-msg').textContent='CSV 다운로드를 요청했습니다.'};
+$('copy-csv').onclick=async()=>{$('export-msg').textContent=await copy(csv())?'CSV를 복사했습니다.':'복사할 수 없습니다. CSV 다운로드를 이용하세요.'};
+$('reset').onclick=async()=>{if(!confirm('전체 판정값을 삭제합니다. 먼저 CSV를 보관했는지, 위원들의 저장이 끝났는지 확인하세요. 계속할까요?'))return;try{await A.clear();$('export-msg').textContent='전체 판정값을 삭제했습니다.'}catch(e){$('export-msg').textContent=A.err(e)}};
+function attach(room){
+ owner=room.owner;if(owner!==A.user())throw Error('이 브라우저는 해당 협의방의 진행자 계정이 아닙니다.');
+ cfg=room.config;allowed=true;$('setup').hidden=true;$('dash').hidden=false;$('room-link').value=link();legend();
+ A.onConfig(v=>{if(v){cfg=v;schedule()}},fail);A.onClaims(v=>{claims=v||{};schedule()},fail);A.onRatings(v=>{records=v;schedule()},fail);render();
+}
+$('create').onclick=async()=>{if(busy||!connected)return;busy=true;syncStatus();try{attach(await A.create(+$('n').value))}catch(e){$('setup-err').textContent=A.err(e)}finally{busy=false;syncStatus()}};
+async function boot(){
+ try{await A.init();A.onConnection(v=>{connected=v;syncStatus()});const id=A.getRoomId();if(id)attach(await A.open(id));else $('setup-msg').textContent='4모둠 × 7명 · 3라운드 · 문항 수 설정 후 새 협의방을 만들고 위원에게 링크를 공유하세요.'}
+ catch(e){fail(e)}
+}
+boot();
+}
+</script></body></html>

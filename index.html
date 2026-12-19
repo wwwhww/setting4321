@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수준설정 위원 입력</title>
+<style>
+:root{--bg:#e7e4df;--panel:#fff;--ink:#141210;--mute:#6b655e;--line:#cfc9c1;--acc:#c8371e;--warn:#fbe3d9;--ok:#1f6f78;
+--g1:#d1352b;--g2:#e08600;--g3:#2e8b3e;--g4:#1f66c2;--g5:#7d45c9;--g6:#c73d86;--g7:#6e5636;--g8:#0f8a8a;--g9:#8a8f1f;--g10:#5a5f6b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Malgun Gothic","맑은 고딕",system-ui,sans-serif}
+h1,h2{margin:0;line-height:1.15}
+button,select{font:inherit;color:inherit}
+button{min-height:48px;padding:0 18px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+header{background:var(--ink);color:var(--bg);padding:18px 0}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:26px}
+#status{font-size:14px;padding:5px 12px;border:1px solid currentColor;border-radius:99px;opacity:.9}
+main{padding:24px 0 48px}
+.card{background:var(--panel);padding:22px;border-radius:10px;margin-bottom:16px}
+.lab{font-weight:700;margin:0 0 8px}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.seg button{min-width:56px;font-size:18px}
+.now{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px 16px;margin-bottom:14px}
+.now h2{font-size:clamp(28px,6vw,40px)}
+.who{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+.who i{width:16px;height:16px;border-radius:50%;display:inline-block}
+.who button{min-height:36px;padding:0 12px;font-size:14px;font-weight:400}
+.rtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.rtabs button{font-size:18px;font-weight:700;position:relative}
+.rtabs button small{display:block;font-size:11px;color:var(--acc);font-weight:700;line-height:1}
+.rtabs button.on small{color:#ffb3a6}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-size:14px;color:var(--mute);font-weight:700;padding:6px 4px;border-bottom:2px solid var(--ink);position:sticky;top:0;background:var(--panel);z-index:1}
+.tbl td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center}
+.tbl td.q{text-align:left;font-weight:700;white-space:nowrap;font-size:17px}
+.tbl td.q small{display:block;font-size:11px;color:var(--acc)}
+.tbl tr.curq td{background:#fff6e8}
+.tbl select{font-size:19px;min-height:46px;width:100%;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);text-align:center}
+.tbl tr.bad select{background:var(--warn)}
+.sv{display:block;font-size:12px;font-weight:700;color:var(--mute);white-space:nowrap;margin-top:3px}
+.sv.ok{color:var(--ok)}.sv.err{color:var(--acc)}.sv.dirty{color:#b86e00}
+.bt{min-height:42px;min-width:72px;padding:0 10px;font-weight:700;font-size:16px}
+.bt.save{background:var(--acc);color:#fff;border-color:var(--acc)}
+.bt.edit{background:var(--panel)}
+.tbl select:disabled{opacity:1;color:var(--ink);background:#f3f6f5;border-color:transparent;cursor:default;-webkit-appearance:none;appearance:none}
+.tbl tr.saved td{background:#f3f6f5}
+.tbl tr.saved.curq td{background:#fff6e8}
+.allbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.prog{font-size:15px;color:var(--mute)}
+@media(max-width:560px){.tbl select{font-size:16px;min-height:42px}.tbl td.q{font-size:15px}.sv{font-size:11px}}
+.note{color:var(--mute);font-size:15px;margin:10px 0 0}
+.warnbar{background:var(--acc);color:#fff;padding:16px;font-weight:700;text-align:center}
+button:disabled{cursor:default} .seg button:disabled{opacity:.45} #notice a{color:var(--acc);font-weight:700}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>수준설정 위원 입력</h1><span id="status">연결 중…</span></div></header>
+<main><div class="wrap"><section id="notice" class="card" hidden><h2 style="font-size:24px;margin-bottom:12px">수준설정 협의</h2><p id="notice-text"></p><a id="admin-link" href="admin.html">진행자 화면 열기</a></section>
+
+  <section id="pick" class="card" hidden="">
+    <h2 style="font-size:24px;margin-bottom:16px">내 자리를 골라 주세요</h2>
+    <p class="lab">모둠</p><div class="seg" id="pg"></div>
+    <p class="lab">위원 번호</p><div class="seg" id="pm"></div>
+    <button class="pri" id="start" disabled="">입력 시작</button>
+    <p class="note">한 번 고르면 이 PC에서는 다음에도 기억합니다. 사용 중인 자리는 선택할 수 없습니다.</p><p id="pickmsg" class="note" role="status"></p>
+  </section>
+
+  <section id="enter" hidden>
+    <div class="card">
+      <div class="now">
+        <h2 id="cur">1라운드</h2>
+        <span class="who"><i id="who-dot"></i><span id="who"></span><button id="change">자리 바꾸기</button></span>
+      </div>
+      <div class="rtabs" id="rtabs"></div>
+      <p class="prog" id="prog"></p>
+      <table class="tbl"><thead><tr><th style="width:84px">문항</th><th>4↔3수준 경계</th><th>3↔2수준 경계</th><th>2↔1수준 경계</th><th style="width:104px">저장</th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="allbar"><button class="pri" id="saveall" disabled="">저장 안 한 문항 모두 저장</button><span id="allmsg" class="prog" role="status"></span></div>
+      <p class="note">각 문항에서 경계별 최소능력자가 받을 것으로 예측하는 점수(100점 기준)를 고르세요. 세 칸을 고른 뒤 <b>[저장]</b>을 눌러야 진행자 화면에 전송됩니다. 저장한 문항을 고치려면 <b>[수정]</b>을 누르고 다시 고른 뒤 [저장]을 누르세요. 4↔3 ≥ 3↔2 ≥ 2↔1 순서가 아니면(오른쪽 점수가 더 크면) 색으로 표시됩니다.</p>
+      <p class="note">위쪽에서 라운드를 고를 수 있습니다. 진행자가 지금 진행 중인 라운드와 문항에는 "진행 중"이 표시됩니다.</p>
+    </div>
+  </section>
+
+</div></main>
+<script src="firebase-config.js"></script>
+<script src="angoff-firebase.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const K=['c','b','a'],RS=[1,2,3],A=window.Angoff;
+let cfg=null,data={},me=null,claims={},pickG=0,pickM=0,builtN=0,viewR=0,lastCfgRound=0,lastCfgItem=0;
+let mineUnsub=null,mineReady=false,seatEpoch=0,picking=false,bulk=false,connected=false,connectionInitialized=false,claimsReady=false;
+const busy=new Set(),draft={},errors={};
+const opts='<option value="">–</option>'+Array.from({length:21},(_,i)=>`<option value="${100-i*5}">${100-i*5}</option>`).join('');
+const okv=x=>Number.isInteger(x)&&x>=0&&x<=100&&x%5===0?x:null;
+const dk=(q,r=viewR)=>r+'-'+q;
+const myRec=(q,r)=>me?data[`q${q}-r${r}-g${me.g}-m${me.m}`]:null;
+const recFull=rec=>!!rec&&K.every(x=>okv(rec[x])!==null);
+const owner=(g,m)=>claims?.['g'+g]?.['m'+m]||null;
+const available=(g,m)=>!owner(g,m)||owner(g,m)===A.user();
+const seatKey=(s=me)=>s?'angoff-drafts:'+A.roomId()+':'+A.user()+':'+s.g+':'+s.m:null;
+function rememberDraft(){try{const k=seatKey();if(k)localStorage.setItem(k,JSON.stringify(draft))}catch(e){}}
+function restoreDraft(){for(const k of Object.keys(draft))delete draft[k];try{
+ let saved=JSON.parse(localStorage.getItem(seatKey())||'{}');for(const [k,v] of Object.entries(saved)){if(/^[1-3]-(?:[1-9]|[1-4][0-9]|50)$/.test(k)&&v&&typeof v==='object')draft[k]=Object.fromEntries(K.map(c=>[c,okv(v[c])]))}
+}catch(e){}}
+function setStatus(t){$('status').textContent=t}
+function status(){if(connectionInitialized)setStatus(connected?(mineReady||!me?'● 실시간 연결됨':'판정 자료 불러오는 중…'):'서버 연결 끊김 — 입력은 이 PC에 임시 보관')}
+function notice(t){$('notice').hidden=false;$('notice-text').textContent=t;$('pick').hidden=true;$('enter').hidden=true}
+function findSeat(){for(let g=1;g<=4;g++)for(let m=1;m<=7;m++)if(owner(g,m)===A.user())return {g,m};return null}
+function dropSeat(){
+ seatEpoch++;if(mineUnsub)mineUnsub();mineUnsub=null;mineReady=false;me=null;data={};busy.clear();bulk=false;viewR=0;lastCfgRound=0;lastCfgItem=0;builtN=0;
+ for(const k of Object.keys(draft))delete draft[k];for(const k of Object.keys(errors))delete errors[k];
+}
+function attachSeat(s){
+ if(me&&me.g===s.g&&me.m===s.m)return;
+ dropSeat();me={g:s.g,m:s.m};pickG=s.g;pickM=s.m;restoreDraft();let epoch=seatEpoch;
+ $('notice').hidden=true;render(true);
+ mineUnsub=A.watchMine(s.g,s.m,v=>{if(epoch!==seatEpoch)return;const first=!mineReady;data=v;mineReady=true;status();render(first)},e=>{if(epoch!==seatEpoch)return;mineReady=false;status();$('allmsg').textContent='자료를 불러올 수 없습니다. '+A.err(e);render(true)});
+}
+function reconcileClaims(raw){
+ claims=raw||{};claimsReady=true;const assigned=findSeat();
+ if(assigned){attachSeat(assigned)}
+ else if(me){rememberDraft();dropSeat();$('pickmsg').textContent='자리가 해제되었습니다. 새 자리를 선택하세요.'}
+ render(false);
+}
+/* ---------- 자리 고르기 ---------- */
+function segs(el,n,cur,fn,disabled){
+ el.innerHTML=Array.from({length:n},(_,i)=>`<button data-v="${i+1}" class="${cur===i+1?'on':''}" ${disabled&&disabled(i+1)?'disabled title="사용 중인 자리"':''}>${i+1}</button>`).join('');
+ el.onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)fn(+b.dataset.v)};
+}
+function renderPick(){
+ if(pickG>cfg.g)pickG=0;if(pickM>cfg.m||pickG&&!available(pickG,pickM))pickM=0;
+ segs($('pg'),cfg.g,pickG,v=>{pickG=v;if(!available(v,pickM))pickM=0;renderPick()});
+ segs($('pm'),cfg.m,pickM,v=>{pickM=v;renderPick()},m=>!!pickG&&!available(pickG,m));
+ $('start').disabled=!connected||!claimsReady||picking||!(pickG&&pickM&&available(pickG,pickM));
+ $('start').textContent=pickG&&pickM?`${pickG}모둠 위원 ${pickM}(으)로 입력 시작`:'입력 시작';
+}
+$('start').onclick=async()=>{
+ if(!cfg||!claimsReady||picking||!connected||!pickG||!pickM)return;
+ picking=true;$('pickmsg').textContent='자리 확인 중…';renderPick();
+ try{let s=await A.claim(pickG,pickM);if(!me)attachSeat(s);$('pickmsg').textContent=''}
+ catch(e){$('pickmsg').textContent=A.err(e)}
+ finally{picking=false;render(true)}
+};
+$('change').onclick=async()=>{
+ if(!me||busy.size||bulk||!connected){$('allmsg').textContent='저장이 끝나고 서버에 연결된 후 자리를 변경하세요.';return}
+ if(Object.keys(draft).length&&!confirm('저장하지 않은 점수가 있습니다. 자리를 바꾸면 사라집니다. 계속할까요?'))return;
+ if(!confirm('현재 자리를 해제하고 다른 자리를 선택하시겠습니까? 이미 저장한 점수는 남습니다.'))return;
+ const old={...me},oldKey=seatKey(old);
+ try{await A.release(old.g,old.m);try{localStorage.removeItem(oldKey)}catch(e){};if(me&&me.g===old.g&&me.m===old.m)dropSeat();pickG=old.g;pickM=old.m;render(true)}
+ catch(e){$('allmsg').textContent='자리 변경 실패: '+A.err(e)}
+};
+/* ---------- 원본 입력 레이아웃 및 판정 기능 ---------- */
+function build(n){
+ $('rows').innerHTML=Array.from({length:n},(_,i)=>{const q=i+1;return `<tr id="tr${q}"><td class="q">문항 ${q}<small id="nq${q}"></small></td>`+K.map((k,j)=>`<td><select id="s${q}-${k}" data-q="${q}" aria-label="문항 ${q} ${['4↔3','3↔2','2↔1'][j]}수준 경계">${opts}</select></td>`).join('')+`<td><button class="bt" id="bt${q}" data-q="${q}"></button><span class="sv" id="sv${q}"></span></td></tr>`}).join('');
+ builtN=n;
+}
+function renderTabs(){
+ const h=RS.map(r=>`<button data-r="${r}" class="${r===viewR?'on':''}">${r}라운드${r===cfg.round?'<small>진행 중</small>':''}</button>`).join('');
+ if($('rtabs').innerHTML!==h)$('rtabs').innerHTML=h;
+}
+$('rtabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;viewR=+b.dataset.r;$('allmsg').textContent='';render(true)};
+function paintRow(q){
+ const id=dk(q),rec=myRec(q,viewR),d=draft[id],editing=!!d||!recFull(rec),saving=busy.has(id);
+ K.forEach(x=>{const el=$(`s${q}-${x}`);const v=d?d[x]:(rec?okv(rec[x]):null);el.value=v===null||v===undefined?'':String(v);el.disabled=!mineReady||!editing||saving});
+ const bt=$('bt'+q);bt.textContent=editing?'저장':'수정';bt.className='bt '+(editing?'save':'edit');bt.disabled=!mineReady||saving;
+ bt.setAttribute('aria-label',`문항 ${q} ${editing?'저장':'수정'}`);
+ $('tr'+q).classList.toggle('saved',!editing);check(q);
+ if(saving){setSave(q,connected?'전송 중…':'재연결 대기','dirty');return}
+ if(errors[id]&&editing){setSave(q,errors[id],'err');return}
+ if(!editing)setSave(q,'저장됨 ✓','ok');
+ else if(d&&recFull(rec))setSave(q,'수정 중','dirty');
+ else if(d&&K.some(x=>d[x]!==null))setSave(q,'저장 안 됨','dirty');
+ else setSave(q,'','');
+}
+function render(force){
+ if(!cfg)return;
+ $('notice').hidden=true;$('pick').hidden=!!me;$('enter').hidden=!me;
+ if(!me){renderPick();return}
+ let jump=false;
+ if(builtN!==cfg.n){build(cfg.n);force=true}
+ if(!viewR||cfg.round!==lastCfgRound){viewR=cfg.round;lastCfgRound=cfg.round;jump=true;force=true}
+ if(cfg.item!==lastCfgItem){lastCfgItem=cfg.item;jump=true}
+ $('cur').textContent=`${viewR}라운드`;
+ $('who').textContent=`${me.g}모둠 위원 ${me.m}`;
+ $('who-dot').style.background=`var(--g${me.g})`;renderTabs();
+ let done=0,pend=0;const act=document.activeElement;
+ for(let q=1;q<=cfg.n;q++){
+  $('nq'+q).textContent=(q===cfg.item&&viewR===cfg.round)?'진행 중':'';
+  $('tr'+q).classList.toggle('curq',q===cfg.item&&viewR===cfg.round);
+  if(force||!(act&&act.dataset&&+act.dataset.q===q&&act.tagName==='SELECT'))paintRow(q);
+  if(recFull(myRec(q,viewR))&&!draft[dk(q)]&&!busy.has(dk(q)))done++;
+  if(draft[dk(q)])pend++;
+ }
+ $('prog').textContent=`${viewR}라운드 저장 완료: ${done} / ${cfg.n}문항`+(pend?` · 저장 안 한 문항 ${pend}개`:'');
+ $('saveall').disabled=!mineReady||!pend||bulk||busy.size>0;
+ $('change').disabled=busy.size>0||bulk;
+ if(jump&&viewR===cfg.round){const tr=$('tr'+cfg.item);if(tr&&tr.scrollIntoView)tr.scrollIntoView({block:'center'})}
+}
+function check(q){
+ const xs=K.map(x=>$(`s${q}-${x}`).value).filter(v=>v!=='').map(Number);
+ let up=true;for(let i=1;i<xs.length;i++)if(xs[i]>xs[i-1])up=false;
+ $('tr'+q).classList.toggle('bad',!up);
+}
+function setSave(q,t,c){const el=$('sv'+q);el.textContent=t;el.className='sv '+(c||'');el.dataset.st=c||''}
+function readRow(q){const o={};K.forEach(x=>{const v=$(`s${q}-${x}`).value;o[x]=v===''?null:+v});return o}
+function setDraft(q,r,vals){draft[dk(q,r)]={...vals};delete errors[dk(q,r)];rememberDraft()}
+function markError(q,r,t){errors[dk(q,r)]=t;if(r===viewR&&$('sv'+q))setSave(q,t,'err')}
+async function save(q,r=viewR){
+ if(!me||!cfg||!mineReady||busy.has(dk(q,r)))return false;
+ const id=dk(q,r),vals=draft[id]||(r===viewR?readRow(q):null);
+ if(!recFull(vals)){markError(q,r,'세 칸 모두 고르세요');return false}
+ if(!connected){setDraft(q,r,vals);markError(q,r,'연결 후 다시 저장');return false}
+ const s={...me},epoch=seatEpoch;setDraft(q,r,vals);busy.add(id);render(true);let ok=false;
+ try{await A.save(s.g,s.m,r,q,vals);if(epoch!==seatEpoch)return false;
+  data[`q${q}-r${r}-g${s.g}-m${s.m}`]={q,r,...s,...vals};delete draft[id];delete errors[id];rememberDraft();ok=true
+ }catch(e){if(epoch===seatEpoch)markError(q,r,'전송 실패 – 다시 저장')}
+ finally{if(epoch===seatEpoch){busy.delete(id);render(true)}}
+ return ok;
+}
+$('rows').addEventListener('change',e=>{
+ const s=e.target.closest('select');if(!s||!me||!mineReady)return;
+ const q=+s.dataset.q;if(busy.has(dk(q)))return;setDraft(q,viewR,readRow(q));paintRow(q);render(false)
+});
+$('rows').addEventListener('click',async e=>{
+ const b=e.target.closest('button.bt');if(!b||b.disabled||!me)return;const q=+b.dataset.q,r=viewR;
+ if(b.classList.contains('edit')){const rec=myRec(q,r);setDraft(q,r,Object.fromEntries(K.map(x=>[x,okv(rec[x])])));paintRow(q);render(false);$(`s${q}-c`).focus();return}
+ await save(q,r);
+});
+$('saveall').onclick=async()=>{
+ if(!me||!mineReady||bulk||busy.size)return;
+ const r=viewR,s={...me},epoch=seatEpoch,rows={},bad=[];
+ for(const k of Object.keys(draft).filter(k=>k.startsWith(r+'-'))){const q=+k.split('-')[1];if(q>cfg.n)continue;if(recFull(draft[k]))rows[q]={...draft[k]};else{bad.push(q);markError(q,r,'세 칸 모두 고르세요')}}
+ if(!connected){$('allmsg').textContent='서버 연결 후 다시 저장하세요. 입력은 임시 보관됩니다.';return}
+ const qs=Object.keys(rows).map(Number);if(!qs.length){$('allmsg').textContent='저장할 수 있는 완성 문항이 없습니다.';return}
+ bulk=true;qs.forEach(q=>busy.add(dk(q,r)));$('allmsg').textContent='전송 중…';render(true);
+ try{
+  await A.saveBatch(s.g,s.m,r,rows);if(epoch!==seatEpoch)return;
+  for(const q of qs){data[`q${q}-r${r}-g${s.g}-m${s.m}`]={q,r,...s,...rows[q]};delete draft[dk(q,r)];delete errors[dk(q,r)]}
+  rememberDraft();$('allmsg').textContent=`${qs.length}개 문항을 저장했습니다.`+(bad.length?` 문항 ${bad.join(', ')}은(는) 세 칸을 모두 선택하세요.`:'')
+ }catch(e){if(epoch===seatEpoch){qs.forEach(q=>markError(q,r,'전송 실패 – 다시 저장'));$('allmsg').textContent='일괄 저장 실패: '+A.err(e)}}
+ finally{if(epoch===seatEpoch){bulk=false;qs.forEach(q=>busy.delete(dk(q,r)));render(true)}}
+};
+addEventListener('beforeunload',e=>{if(Object.keys(draft).length||busy.size){e.preventDefault();e.returnValue=''}});
+/* ---------- 변경 이벤트 동기화 (기존 /api/data와 폴링 제거) ---------- */
+async function boot(){
+ const id=A.getRoomId();
+ if(!A.validId(id)){setStatus('협의방 링크 필요');notice('진행자가 알려 준 협의방 링크로 접속하세요. 진행자는 아래에서 새 협의방을 만들 수 있습니다.');return}
+ try{
+  await A.init();A.onConnection(v=>{connectionInitialized=true;connected=v;status();render(true)});
+  const room=await A.open(id);cfg=room.config;
+  if(room.owner===A.user()){cfg=null;setStatus('진행자 계정');notice('현재 브라우저는 진행자 계정입니다. 별도 브라우저나 다른 기기에서 위원으로 접속하세요.');$('admin-link').href='admin.html#room='+id;return}
+  A.onConfig(c=>{if(c){cfg=c;render(true)}},e=>notice('진행 정보 조회 실패: '+A.err(e)));
+  A.onClaims(reconcileClaims,e=>notice('자리 정보 조회 실패: '+A.err(e)));
+  status();render(true);
+ }catch(e){setStatus('연결 오류');notice(A.err(e))}
+}
+boot();
+}
+</script>
+</body></html>
