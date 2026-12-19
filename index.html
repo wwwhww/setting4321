@@ -86,7 +86,7 @@ button:disabled{cursor:default} .seg button:disabled{opacity:.45} #notice a{colo
 
 </div></main>
 <script src="firebase-config.js"></script>
-<script src="angoff-firebase.js"></script>
+<script src="angoff-firebase.js?v=20261219-dynamic1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -107,9 +107,9 @@ function restoreDraft(){for(const k of Object.keys(draft))delete draft[k];try{
  let saved=JSON.parse(localStorage.getItem(seatKey())||'{}');for(const [k,v] of Object.entries(saved)){if(/^[1-3]-(?:[1-9]|[1-4][0-9]|50)$/.test(k)&&v&&typeof v==='object')draft[k]=Object.fromEntries(K.map(c=>[c,okv(v[c])]))}
 }catch(e){}}
 function setStatus(t){$('status').textContent=t}
-function status(){if(connectionInitialized)setStatus(connected?(mineReady||!me?'● 실시간 연결됨':'판정 자료 불러오는 중…'):'서버 연결 끊김 — 입력은 이 PC에 임시 보관')}
+function status(){if(connectionInitialized)setStatus(!connected?'서버 연결 끊김 — 입력은 이 PC에 임시 보관':cfg?.locked?'● 최종 확정 · 입력 마감':(mineReady||!me?'● 실시간 연결됨':'판정 자료 불러오는 중…'))}
 function notice(t){$('notice').hidden=false;$('notice-text').textContent=t;$('pick').hidden=true;$('enter').hidden=true}
-function findSeat(){for(let g=1;g<=4;g++)for(let m=1;m<=7;m++)if(owner(g,m)===A.user())return {g,m};return null}
+function findSeat(){return cfg?A.seats(cfg).find(p=>owner(p.g,p.m)===A.user())||null:null}
 function dropSeat(){
  seatEpoch++;if(mineUnsub)mineUnsub();mineUnsub=null;mineReady=false;me=null;data={};busy.clear();bulk=false;viewR=0;lastCfgRound=0;lastCfgItem=0;builtN=0;
  for(const k of Object.keys(draft))delete draft[k];for(const k of Object.keys(errors))delete errors[k];
@@ -123,7 +123,7 @@ function attachSeat(s){
 function reconcileClaims(raw){
  claims=raw||{};claimsReady=true;const assigned=findSeat();
  if(assigned){attachSeat(assigned)}
- else if(me){rememberDraft();dropSeat();$('pickmsg').textContent='자리가 해제되었습니다. 새 자리를 선택하세요.'}
+ else if(me){rememberDraft();dropSeat();$('pickmsg').textContent='모둠 편성이 변경되었거나 자리가 해제되었습니다. 새 자리를 선택하세요.'}
  render(false);
 }
 /* ---------- 자리 고르기 ---------- */
@@ -132,21 +132,21 @@ function segs(el,n,cur,fn,disabled){
  el.onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)fn(+b.dataset.v)};
 }
 function renderPick(){
- if(pickG>cfg.g)pickG=0;if(pickM>cfg.m||pickG&&!available(pickG,pickM))pickM=0;
- segs($('pg'),cfg.g,pickG,v=>{pickG=v;if(!available(v,pickM))pickM=0;renderPick()});
- segs($('pm'),cfg.m,pickM,v=>{pickM=v;renderPick()},m=>!!pickG&&!available(pickG,m));
- $('start').disabled=!connected||!claimsReady||picking||!(pickG&&pickM&&available(pickG,pickM));
- $('start').textContent=pickG&&pickM?`${pickG}모둠 위원 ${pickM}(으)로 입력 시작`:'입력 시작';
+ if(pickG>cfg.g)pickG=0;const max=pickG?A.countFor(cfg,pickG):cfg.m;if(pickM>max||pickG&&!available(pickG,pickM))pickM=0;
+ segs($('pg'),cfg.g,pickG,v=>{pickG=v;if(pickM>A.countFor(cfg,v)||!available(v,pickM))pickM=0;renderPick()});
+ segs($('pm'),max,pickM,v=>{pickM=v;renderPick()},m=>!!pickG&&!available(pickG,m));
+ $('start').disabled=cfg.locked||!connected||!claimsReady||picking||!(pickG&&pickM&&available(pickG,pickM));
+ $('start').textContent=cfg.locked?'입력 마감':pickG&&pickM?`${pickG}모둠 위원 ${pickM}(으)로 입력 시작`:'입력 시작';
 }
 $('start').onclick=async()=>{
- if(!cfg||!claimsReady||picking||!connected||!pickG||!pickM)return;
+ if(!cfg||cfg.locked||!claimsReady||picking||!connected||!pickG||!pickM)return;
  picking=true;$('pickmsg').textContent='자리 확인 중…';renderPick();
  try{let s=await A.claim(pickG,pickM);if(!me)attachSeat(s);$('pickmsg').textContent=''}
  catch(e){$('pickmsg').textContent=A.err(e)}
  finally{picking=false;render(true)}
 };
 $('change').onclick=async()=>{
- if(!me||busy.size||bulk||!connected){$('allmsg').textContent='저장이 끝나고 서버에 연결된 후 자리를 변경하세요.';return}
+ if(!me||cfg.locked||busy.size||bulk||!connected){$('allmsg').textContent='저장이 끝나고 서버에 연결된 후 자리를 변경하세요.';return}
  if(Object.keys(draft).length&&!confirm('저장하지 않은 점수가 있습니다. 자리를 바꾸면 사라집니다. 계속할까요?'))return;
  if(!confirm('현재 자리를 해제하고 다른 자리를 선택하시겠습니까? 이미 저장한 점수는 남습니다.'))return;
  const old={...me},oldKey=seatKey(old);
@@ -164,12 +164,13 @@ function renderTabs(){
 }
 $('rtabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;viewR=+b.dataset.r;$('allmsg').textContent='';render(true)};
 function paintRow(q){
- const id=dk(q),rec=myRec(q,viewR),d=draft[id],editing=!!d||!recFull(rec),saving=busy.has(id);
- K.forEach(x=>{const el=$(`s${q}-${x}`);const v=d?d[x]:(rec?okv(rec[x]):null);el.value=v===null||v===undefined?'':String(v);el.disabled=!mineReady||!editing||saving});
- const bt=$('bt'+q);bt.textContent=editing?'저장':'수정';bt.className='bt '+(editing?'save':'edit');bt.disabled=!mineReady||saving;
+ const id=dk(q),rec=myRec(q,viewR),d=cfg.locked?null:draft[id],editing=!!d||!recFull(rec),saving=busy.has(id);
+ K.forEach(x=>{const el=$(`s${q}-${x}`);const v=d?d[x]:(rec?okv(rec[x]):null);el.value=v===null||v===undefined?'':String(v);el.disabled=cfg.locked||!mineReady||!editing||saving});
+ const bt=$('bt'+q);bt.textContent=cfg.locked?'마감':editing?'저장':'수정';bt.className='bt '+(editing?'save':'edit');bt.disabled=cfg.locked||!mineReady||saving;
  bt.setAttribute('aria-label',`문항 ${q} ${editing?'저장':'수정'}`);
  $('tr'+q).classList.toggle('saved',!editing);check(q);
  if(saving){setSave(q,connected?'전송 중…':'재연결 대기','dirty');return}
+ if(cfg.locked){setSave(q,recFull(rec)?'저장됨 ✓':'입력 마감',recFull(rec)?'ok':'');return}
  if(errors[id]&&editing){setSave(q,errors[id],'err');return}
  if(!editing)setSave(q,'저장됨 ✓','ok');
  else if(d&&recFull(rec))setSave(q,'수정 중','dirty');
@@ -192,12 +193,12 @@ function render(force){
   $('nq'+q).textContent=(q===cfg.item&&viewR===cfg.round)?'진행 중':'';
   $('tr'+q).classList.toggle('curq',q===cfg.item&&viewR===cfg.round);
   if(force||!(act&&act.dataset&&+act.dataset.q===q&&act.tagName==='SELECT'))paintRow(q);
-  if(recFull(myRec(q,viewR))&&!draft[dk(q)]&&!busy.has(dk(q)))done++;
+  if(recFull(myRec(q,viewR))&&(cfg.locked||!draft[dk(q)])&&!busy.has(dk(q)))done++;
   if(draft[dk(q)])pend++;
  }
- $('prog').textContent=`${viewR}라운드 저장 완료: ${done} / ${cfg.n}문항`+(pend?` · 저장 안 한 문항 ${pend}개`:'');
- $('saveall').disabled=!mineReady||!pend||bulk||busy.size>0;
- $('change').disabled=busy.size>0||bulk;
+ $('prog').textContent=`${viewR}라운드 저장 완료: ${done} / ${cfg.n}문항`+(pend?` · ${cfg.locked?'확정에 반영되지 않은':'저장 안 한'} 문항 ${pend}개`:'');
+ $('saveall').disabled=cfg.locked||!mineReady||!pend||bulk||busy.size>0;
+ $('change').disabled=cfg.locked||busy.size>0||bulk;
  if(jump&&viewR===cfg.round){const tr=$('tr'+cfg.item);if(tr&&tr.scrollIntoView)tr.scrollIntoView({block:'center'})}
 }
 function check(q){
@@ -210,7 +211,7 @@ function readRow(q){const o={};K.forEach(x=>{const v=$(`s${q}-${x}`).value;o[x]=
 function setDraft(q,r,vals){draft[dk(q,r)]={...vals};delete errors[dk(q,r)];rememberDraft()}
 function markError(q,r,t){errors[dk(q,r)]=t;if(r===viewR&&$('sv'+q))setSave(q,t,'err')}
 async function save(q,r=viewR){
- if(!me||!cfg||!mineReady||busy.has(dk(q,r)))return false;
+ if(!me||!cfg||cfg.locked||!mineReady||busy.has(dk(q,r)))return false;
  const id=dk(q,r),vals=draft[id]||(r===viewR?readRow(q):null);
  if(!recFull(vals)){markError(q,r,'세 칸 모두 고르세요');return false}
  if(!connected){setDraft(q,r,vals);markError(q,r,'연결 후 다시 저장');return false}
@@ -222,16 +223,16 @@ async function save(q,r=viewR){
  return ok;
 }
 $('rows').addEventListener('change',e=>{
- const s=e.target.closest('select');if(!s||!me||!mineReady)return;
+ const s=e.target.closest('select');if(!s||!me||cfg.locked||!mineReady)return;
  const q=+s.dataset.q;if(busy.has(dk(q)))return;setDraft(q,viewR,readRow(q));paintRow(q);render(false)
 });
 $('rows').addEventListener('click',async e=>{
- const b=e.target.closest('button.bt');if(!b||b.disabled||!me)return;const q=+b.dataset.q,r=viewR;
+ const b=e.target.closest('button.bt');if(!b||b.disabled||!me||cfg.locked)return;const q=+b.dataset.q,r=viewR;
  if(b.classList.contains('edit')){const rec=myRec(q,r);setDraft(q,r,Object.fromEntries(K.map(x=>[x,okv(rec[x])])));paintRow(q);render(false);$(`s${q}-c`).focus();return}
  await save(q,r);
 });
 $('saveall').onclick=async()=>{
- if(!me||!mineReady||bulk||busy.size)return;
+ if(!me||cfg.locked||!mineReady||bulk||busy.size)return;
  const r=viewR,s={...me},epoch=seatEpoch,rows={},bad=[];
  for(const k of Object.keys(draft).filter(k=>k.startsWith(r+'-'))){const q=+k.split('-')[1];if(q>cfg.n)continue;if(recFull(draft[k]))rows[q]={...draft[k]};else{bad.push(q);markError(q,r,'세 칸 모두 고르세요')}}
  if(!connected){$('allmsg').textContent='서버 연결 후 다시 저장하세요. 입력은 임시 보관됩니다.';return}
@@ -253,7 +254,7 @@ async function boot(){
   await A.init();A.onConnection(v=>{connectionInitialized=true;connected=v;status();render(true)});
   const room=await A.open(id);cfg=room.config;
   if(room.owner===A.user()){cfg=null;setStatus('진행자 계정');notice('현재 브라우저는 진행자 계정입니다. 별도 브라우저나 다른 기기에서 위원으로 접속하세요.');$('admin-link').href='admin.html#room='+id;return}
-  A.onConfig(c=>{if(c){cfg=c;render(true)}},e=>notice('진행 정보 조회 실패: '+A.err(e)));
+  A.onConfig(c=>{if(c){cfg=c;status();if(claimsReady)reconcileClaims(claims);render(true)}},e=>notice('진행 정보 조회 실패: '+A.err(e)));
   A.onClaims(reconcileClaims,e=>notice('자리 정보 조회 실패: '+A.err(e)));
   status();render(true);
  }catch(e){setStatus('연결 오류');notice(A.err(e))}

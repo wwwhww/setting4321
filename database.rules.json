@@ -1,0 +1,147 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "angoffRoomsV2": {
+      "$room": {
+        ".write": "auth != null && $room.matches(/^[0-9a-f]{32}$/) && !data.exists() && newData.child('adminUid').val() === auth.uid && newData.child('config').exists() && !newData.child('ratings').exists() && !newData.child('claims').exists() && !newData.child('final').exists()",
+        ".validate": "newData.hasChildren(['adminUid','config'])",
+        "adminUid": {
+          ".read": "auth != null && $room.matches(/^[0-9a-f]{32}$/)",
+          ".validate": "newData.isString()"
+        },
+        "config": {
+          ".read": "auth != null && $room.matches(/^[0-9a-f]{32}$/)",
+          ".write": "auth != null && root.child('angoffRoomsV2').child($room).child('adminUid').exists() && root.child('angoffRoomsV2').child($room).child('adminUid').val() === auth.uid",
+          ".validate": "newData.hasChildren(['g','m','n','round','item']) && newData.child('item').val() <= newData.child('n').val() && ((!newData.child('sizes').exists() && !newData.child('seats').exists() && newData.child('g').val() === 4 && newData.child('m').val() === 7) || (newData.child('sizes').exists() && newData.child('seats').exists()))",
+          "g": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 10"
+          },
+          "m": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 20"
+          },
+          "n": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 50"
+          },
+          "round": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 3"
+          },
+          "item": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 50"
+          },
+          "$other": {
+            ".validate": false
+          },
+          "sizes": {
+            ".validate": "newData.hasChildren()",
+            "$g": {
+              ".validate": "$g.matches(/^g([1-9]|10)$/) && newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 20"
+            }
+          },
+          "seats": {
+            ".validate": "newData.hasChildren()",
+            "$g": {
+              ".validate": "$g.matches(/^g([1-9]|10)$/) && newData.hasChildren()",
+              "$m": {
+                ".validate": "$m.matches(/^m([1-9]|1[0-9]|20)$/) && newData.val() === true"
+              }
+            }
+          },
+          "locked": {
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "claims": {
+          ".read": "auth != null && $room.matches(/^[0-9a-f]{32}$/)",
+          "$g": {
+            ".validate": "$g.matches(/^g([1-9]|10)$/) && newData.hasChildren()",
+            "$m": {
+              ".write": "auth != null && root.child('angoffRoomsV2').child($room).child('adminUid').exists() && $g.matches(/^g([1-9]|10)$/) && $m.matches(/^m([1-9]|1[0-9]|20)$/) && ((!newData.exists() && (data.val() === auth.uid || root.child('angoffRoomsV2').child($room).child('adminUid').val() === auth.uid)) || (root.child('angoffRoomsV2').child($room).child('config').child('locked').val() !== true && ((root.child('angoffRoomsV2').child($room).child('config').child('seats').exists() && root.child('angoffRoomsV2').child($room).child('config').child('seats').child($g).child($m).val() === true) || (!root.child('angoffRoomsV2').child($room).child('config').child('seats').exists() && $g.matches(/^g[1-4]$/) && $m.matches(/^m[1-7]$/))) && newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid)))",
+              ".validate": "newData.isString()"
+            }
+          }
+        },
+        "ratings": {
+          ".read": "auth != null && root.child('angoffRoomsV2').child($room).child('adminUid').val() === auth.uid",
+          ".write": "auth != null && root.child('angoffRoomsV2').child($room).child('adminUid').val() === auth.uid && root.child('angoffRoomsV2').child($room).child('config').child('locked').val() !== true",
+          "$g": {
+            ".validate": "$g.matches(/^g([1-9]|10)$/) && newData.hasChildren()",
+            "$m": {
+              ".read": "auth != null && root.child('angoffRoomsV2').child($room).child('claims').child($g).child($m).val() === auth.uid",
+              ".validate": "$m.matches(/^m([1-9]|1[0-9]|20)$/) && newData.hasChildren()",
+              "$r": {
+                ".validate": "$r.matches(/^r[1-3]$/) && newData.hasChildren()",
+                "$q": {
+                  ".write": "auth != null && root.child('angoffRoomsV2').child($room).child('adminUid').exists() && root.child('angoffRoomsV2').child($room).child('config').child('locked').val() !== true && ((root.child('angoffRoomsV2').child($room).child('config').child('seats').exists() && root.child('angoffRoomsV2').child($room).child('config').child('seats').child($g).child($m).val() === true) || (!root.child('angoffRoomsV2').child($room).child('config').child('seats').exists() && $g.matches(/^g[1-4]$/) && $m.matches(/^m[1-7]$/))) && root.child('angoffRoomsV2').child($room).child('claims').child($g).child($m).val() === auth.uid && $g.matches(/^g([1-9]|10)$/) && $m.matches(/^m([1-9]|1[0-9]|20)$/) && $r.matches(/^r[1-3]$/) && $q.matches(/^q([1-9]|[1-4][0-9]|50)$/)",
+                  ".validate": "$q.matches(/^q([1-9]|[1-4][0-9]|50)$/) && newData.hasChildren(['a','b','c'])",
+                  "a": {
+                    ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && newData.val() % 5 === 0"
+                  },
+                  "b": {
+                    ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && newData.val() % 5 === 0"
+                  },
+                  "c": {
+                    ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && newData.val() % 5 === 0"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        },
+        "final": {
+          ".read": "auth != null && root.child('angoffRoomsV2').child($room).child('adminUid').val() === auth.uid",
+          ".write": "auth != null && root.child('angoffRoomsV2').child($room).child('adminUid').val() === auth.uid && (!newData.exists() || root.child('angoffRoomsV2').child($room).child('config').child('locked').val() === true)",
+          ".validate": "newData.hasChildren(['round','n','total','expected','cuts','per','sizes','method','at']) && newData.child('cuts').child('c').val() >= newData.child('cuts').child('b').val() && newData.child('cuts').child('b').val() >= newData.child('cuts').child('a').val()",
+          "round": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 3"
+          },
+          "n": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 50"
+          },
+          "total": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 90"
+          },
+          "expected": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 4500"
+          },
+          "cuts": {
+            ".validate": "newData.hasChildren(['a','b','c'])",
+            "a": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "b": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "c": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "per": {
+            ".validate": "newData.hasChildren()"
+          },
+          "sizes": {
+            ".validate": "newData.hasChildren()"
+          },
+          "method": {
+            ".validate": "newData.val() === 'item-median-mean'"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}
