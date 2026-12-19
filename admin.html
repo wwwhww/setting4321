@@ -29,7 +29,7 @@ table{width:100%;border-collapse:collapse;background:var(--panel)}th,td{padding:
 .count-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:10px 0}
 .count-grid label{display:flex;align-items:center;gap:6px;font-size:15px;padding:7px;border:1px solid var(--line);border-radius:6px}.count-grid input{width:60px;padding:6px}
 .settings{border:1px solid var(--line);border-radius:8px;padding:14px;margin:14px 0}.settings h3{font-size:18px}
-.cut-hero{border-top-color:var(--ok)}.cut-hero strong{font-size:40px;color:var(--ink)}.cut-hero small{display:block}
+.cut-hero{border-top-color:var(--ok)}.cut-hero strong{font-size:40px;color:var(--ink)}.cut-hero small{display:block}.cut-hero .pct{font-size:24px;font-weight:700;color:var(--ok);margin-top:8px}.cut-hero .denom{font-size:17px;font-weight:400;color:var(--mute)}.item-convert{display:block;font-size:13px;color:var(--mute)}#final-table tfoot th,#final-table tfoot td{background:#f3f6f5;font-weight:700;border-top:2px solid var(--line)}
 .final-badge{font-size:14px;font-weight:700;color:var(--ok);border:1px solid var(--ok);border-radius:16px;padding:4px 12px}
 .final-badge.pending{color:var(--mute);border-color:var(--line)}.range-table td{font-size:17px;font-weight:600}
 .score-progress{height:9px;background:var(--bg);border-radius:6px;overflow:hidden;margin:8px 0}.score-progress span{display:block;background:var(--ok);height:100%}
@@ -58,12 +58,12 @@ table{width:100%;border-collapse:collapse;background:var(--panel)}th,td{padding:
 </section>
 <section class="card" id="cut-section"><div class="bar" style="margin-top:0;justify-content:space-between"><h2>최종 기준점수 (수준별 컷점수)</h2><span id="cut-status" class="final-badge pending">잠정</span></div>
 <div class="bar"><label>확정 대상 라운드 <select id="final-round"><option value="1">1라운드</option><option value="2">2라운드</option><option value="3" selected>3라운드</option></select></label><button class="pri" id="finalize">최종 컷점수 확정</button><button id="reopen" hidden>확정 해제 · 입력 재개</button></div>
-<p class="note">선택한 라운드의 문항별 위원 판정값 중앙값을 모든 문항에 대해 평균합니다. (동일 배점, 100점 척도, 소수 둘째 자리 표시)</p>
+<p class="note" id="cut-method">각 문항의 위원 판정 정답률을 산술평균한 뒤, 문항당 1점으로 환산하여 합산합니다. 전체 평균 정답률(%) = 환산점수 합계 ÷ 문항 수 × 100.</p>
 <p class="note" id="cut-count"></p><div class="score-progress"><span id="cut-progress"></span></div><p class="note" id="cut-message" role="status"></p>
 <div class="cols" id="cuts"></div><div id="ranges" class="scroll"></div><p id="final-warning" class="note"></p><div class="scroll"><table id="final-table"></table></div><div class="bar"><button id="export-cut" disabled>확정 기준점수 CSV 다운로드</button></div>
 <div class="bar"><button class="pri" id="export">전체 자료 CSV 다운로드</button><button id="copy-csv">CSV 복사</button><button id="reset">전체 판정 자료 삭제</button></div><p id="export-msg" class="note" role="status"></p></section>
 </div></div></main>
-<script src="firebase-config.js"></script><script src="angoff-firebase.js?v=20261219-dynamic1"></script>
+<script src="firebase-config.js"></script><script src="angoff-firebase.js?v=20261219-rawscore2"></script>
 <script>
 {
 const $=id=>document.getElementById(id),A=window.Angoff;
@@ -74,6 +74,9 @@ let final=null,finalLoaded=false,finalRound=3,settingsSignature='';
 let owner=null;
 const seatOwner=(g,m)=>claims?.['g'+g]?.['m'+m];
 const fmt=x=>x==null?'–':(Math.round(x*100)/100).toString();
+const fmt2=x=>Number.isFinite(x)?x.toFixed(2):'–';
+const percent=x=>Number.isFinite(x)?fmt2(x)+'%':'–';
+const points=x=>Number.isFinite(x)?fmt2(x)+'점':'–';
 const median=a=>{a=[...a].sort((x,y)=>x-y);return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null};
 const stats=a=>a.length?{min:Math.min(...a),max:Math.max(...a),med:median(a),n:a.length}:null;
 const recordsFor=(q,r)=>records.filter(x=>x.q===q&&x.r===r&&x.q<=cfg.n&&A.active(cfg,x.g,x.m));
@@ -167,30 +170,33 @@ function drawCharts(){
  for(let r=cfg.round;r>=1;r--){const rows=recordsFor(cfg.item,r);html+=`<div class="chart"><h3>${r}라운드${r===cfg.round?' (진행 중)':''}</h3>${svgDot(rows)}<div class="scroll"><table><thead><tr><th>경계</th><th>최저</th><th>중앙값</th><th>최고</th><th>범위</th><th>응답</th></tr></thead><tbody>${K.map(k=>{let s=stats(rows.map(x=>x[k.k]));return `<tr><td>${k.name}</td><td>${fmt(s?.min)}</td><td><b>${fmt(s?.med)}</b></td><td>${fmt(s?.max)}</td><td>${fmt(s?s.max-s.min:null)}</td><td>${s?.n||0}명</td></tr>`}).join('')}</tbody></table></div></div>`}
  $('charts').innerHTML=html;
 }
-function rangeTable(c){
+function rangeTable(c,n){
  if(![c.a,c.b,c.c].every(v=>v!=null))return '';
  if(c.c<c.b||c.b<c.a)return '<p class="warn">수준별 기준점수의 순서를 확인하세요.</p>';
- const x=fmt(c.c),y=fmt(c.b),z=fmt(c.a);
- return `<table class="range-table"><thead><tr><th>수준</th><th>100점 척도 범위</th></tr></thead><tbody><tr><td>4수준</td><td>${x}점 이상</td></tr><tr><td>3수준</td><td>${y}점 이상 ~ ${x}점 미만</td></tr><tr><td>2수준</td><td>${z}점 이상 ~ ${y}점 미만</td></tr><tr><td>1수준</td><td>${z}점 미만</td></tr></tbody></table>`
+ const x=fmt2(c.c),y=fmt2(c.b),z=fmt2(c.a);
+ return `<table class="range-table"><thead><tr><th>수준</th><th>원점수 기준 범위 (총 ${n}점 만점)</th></tr></thead><tbody><tr><td>4수준</td><td>${x}점 이상</td></tr><tr><td>3수준</td><td>${y}점 이상 ~ ${x}점 미만</td></tr><tr><td>2수준</td><td>${z}점 이상 ~ ${y}점 미만</td></tr><tr><td>1수준</td><td>${z}점 미만</td></tr></tbody></table>`
 }
 function renderFinal(){
- const x=final||A.summarize(records,cfg,finalRound),complete=!!final||x.complete,expected=x.expected,done=final?expected:x.done;
+ const x=final||A.summarize(records,cfg,finalRound),complete=!!final||x.complete,expected=x.expected,done=final?expected:x.done,score=A.scoreSummary(x);
+ const stat=score.legacy?'중앙값':'평균';
+ $('cut-method').textContent=score.legacy?'기존 확정 자료: 문항별 중앙값 기준으로 저장된 결과입니다. 새로운 산술평균 방식으로 계산하려면 확정 해제 후 다시 확정하세요.':'각 문항의 위원 판정 정답률을 산술평균한 뒤, 문항당 1점으로 환산하여 합산합니다. 전체 평균 정답률(%) = 환산점수 합계 ÷ 문항 수 × 100.';
  $('cut-status').textContent=final?'확정 완료':cfg.locked?'입력 잠금':complete?'확정 가능':'잠정 집계';
  $('cut-status').classList.toggle('pending',!final);
  $('final-round').value=String(final?final.round:finalRound);$('final-round').disabled=cfg.locked||busy;
- $('cut-count').textContent=`${x.round}라운드 · ${x.n}문항 × ${x.total}명 · 저장 ${done}/${expected}건`;
+ $('cut-count').textContent=`${x.round}라운드 · ${x.n}문항 × ${x.total}명 · 저장 ${done}/${expected}건 · ${x.n}점 만점`;
  $('cut-progress').style.width=(expected?Math.min(100,done/expected*100):0)+'%';
- $('finalize').disabled=!finalLoaded||!connected||busy||cfg.locked||!complete||!!x.invalid?.length;
+ $('finalize').disabled=!finalLoaded||!connected||busy||cfg.locked||!complete||!!x.invalid?.length||score.covered!==x.n;
  $('reopen').hidden=!cfg.locked;$('reopen').disabled=!connected||busy;
  $('export-cut').disabled=!final;
  const labels=['4수준 컷 (4↔3)','3수준 컷 (3↔2)','2수준 컷 (2↔1)'];
- $('cuts').innerHTML=K.map((k,i)=>`<div class="stat cut-hero"><small>${labels[i]}</small><strong>${fmt(x.cuts[k.k])}${x.cuts[k.k]!=null?'점':''}</strong><small>${final?'최종 확정':complete?'확정 대기':'잠정 기준점수'}</small></div>`).join('');
- $('ranges').innerHTML=rangeTable(x.cuts);
- $('final-table').innerHTML='<thead><tr><th>문항</th><th>응답</th>'+K.map(k=>'<th>'+k.s+' 중앙값</th>').join('')+'</tr></thead><tbody>'+x.per.map(p=>`<tr><td>${p.q}</td><td>${p.n}/${x.total}</td>${K.map(k=>'<td>'+fmt(p.v[k.k])+'</td>').join('')}</tr>`).join('')+'</tbody>';
- let warnings=[];if(!complete)warnings.push('미완료 문항·응답이 포함된 값은 잠정값입니다.');
+ $('cuts').innerHTML=K.map((k,i)=>`<div class="stat cut-hero"><small>${labels[i]}</small><strong>${points(score.points[k.k])}<span class="denom"> / ${x.n}점</span></strong><small>원점수 컷 (문항당 1점)</small><div class="pct">${percent(score.percent[k.k])}</div><small>${score.covered===x.n?'전체 문항':'응답된 '+score.covered+'개 문항'} 정답률 ${stat}의 평균 · ${final?'확정':complete?'확정 대기':'잠정'}</small></div>`).join('');
+ $('ranges').innerHTML=rangeTable(score.points,x.n);
+ $('final-table').innerHTML='<thead><tr><th>문항</th><th>응답</th>'+K.map(k=>'<th>'+k.s+' 정답률 '+stat+' / 환산점수</th>').join('')+'</tr></thead><tbody>'+score.itemValues.map(p=>`<tr><td>${p.q}</td><td>${p.n}/${x.total}</td>${K.map(k=>{const v=p.values?.[k.k];return '<td>'+percent(v)+'<span class="item-convert">'+points(Number.isFinite(v)?v/100:null)+'</span></td>'}).join('')}</tr>`).join('')+'</tbody><tfoot><tr><th colspan="2">'+(score.covered===x.n?'전체 문항 평균 정답률':'응답 문항 평균 정답률 ('+score.covered+'/'+x.n+')')+'</th>'+K.map(k=>'<td>'+percent(score.percent[k.k])+'</td>').join('')+'</tr><tr><th colspan="2">'+(score.covered===x.n?'문항별 환산점수 합계 (총 '+x.n+'점)':'응답 문항 환산점수 부분 합계 ('+score.covered+'/'+x.n+')')+'</th>'+K.map(k=>'<td>'+points(score.subtotal[k.k])+'</td>').join('')+'</tr></tfoot>';
+ let warnings=[];if(!complete)warnings.push('미완료 응답이 포함된 값은 잠정값입니다.');
+ if(score.covered<x.n)warnings.push('응답이 없는 문항은 0점으로 계산하지 않습니다. 모든 문항에 응답이 있어야 전체 원점수 컷을 표시합니다.');
  if(x.invalid?.length)warnings.push(`경계 순서(4↔3 ≥ 3↔2 ≥ 2↔1) 확인이 필요한 판정 ${x.invalid.length}건: ${x.invalid.slice(0,5).map(z=>z.q+'번 '+z.g+'모둠-'+z.m+'위원').join(', ')}${x.invalid.length>5?' 외':''}. 수정 후 확정할 수 있습니다.`);
- if(x.cuts.a!==null&&(x.cuts.c===x.cuts.b||x.cuts.b===x.cuts.a))warnings.push('같은 컷점수가 있어 해당 수준 범위가 비어 있습니다. 확정 전에 판단 기준을 검토하세요.');
- if(final)warnings.push('확정 기준점수는 서버에 저장되었으며 위원 입력이 마감되었습니다. 값을 변경하려면 확정을 해제하세요.');
+ if(score.points.a!==null&&(score.points.c===score.points.b||score.points.b===score.points.a))warnings.push('같은 컷점수가 있어 해당 수준 범위가 비어 있습니다. 확정 전에 판단 기준을 검토하세요.');
+ if(final)warnings.push('확정값은 서버에 저장되며 위원 입력이 마감되었습니다. 화면은 소수 둘째 자리까지 표시하며 CSV는 반올림 전 계산값을 보관합니다.');
  $('final-warning').textContent=warnings.join(' ');
 }
 $('final-round').onchange=()=>{finalRound=+$('final-round').value;renderFinal()};
@@ -216,7 +222,15 @@ function render(){
  renderSeats();drawCharts();renderFinal();
 }
 function downloadCSV(text,name){const a=document.createElement('a'),url=URL.createObjectURL(new Blob(['﻿',text],{type:'text/csv;charset=utf-8'}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-$('export-cut').onclick=()=>{if(!final)return;downloadCSV('라운드,문항수,위원수,4수준컷,3수준컷,2수준컷\n'+[final.round,final.n,final.total,final.cuts.c,final.cuts.b,final.cuts.a].join(',')+'\n\n문항,응답,4↔3중앙값,3↔2중앙값,2↔1중앙값\n'+final.per.map(p=>[p.q,p.n,p.v.c,p.v.b,p.v.a].join(',')).join('\n'),'수준별_최종_기준점수.csv')};
+$('export-cut').onclick=()=>{
+ if(!final)return;const z=A.scoreSummary(final),basis=z.legacy?'기존 문항별 중앙값':'문항별 산술평균',ks=K.map(k=>k.k),labels=K.map(k=>k.s);
+ const head=['라운드','문항수','위원수','산출방식',...labels.map(k=>k+' 평균정답률(%)'),...labels.map(k=>k+' 원점수컷(점)')].join(',');
+ const data=[final.round,final.n,final.total,basis,...ks.map(k=>z.percent[k]),...ks.map(k=>z.points[k])].join(',');
+ const itemhead=['문항','응답',...labels.map(k=>k+' 정답률(%)'),...labels.map(k=>k+' 환산점수(점)')].join(',');
+ const itemrows=z.itemValues.map(p=>[p.q,p.n,...ks.map(k=>p.values[k]),...ks.map(k=>p.values[k]/100)].join(','));
+ const totals=['평균정답률 / 환산점수 합계','',...ks.map(k=>z.percent[k]),...ks.map(k=>z.subtotal[k])].join(',');
+ downloadCSV([head,data,'',itemhead,...itemrows,totals].join('\n'),'수준별_최종_기준점수.csv');
+};
 function csv(){return '문항,라운드,모둠,위원,4↔3경계,3↔2경계,2↔1경계\n'+[...records].sort((a,b)=>a.q-b.q||a.r-b.r||a.g-b.g||a.m-b.m).map(x=>[x.q,x.r,x.g,x.m,x.c,x.b,x.a].join(',')).join('\n')}
 $('export').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\uFEFF',csv()],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='수준설정_전체판정.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('export-msg').textContent='CSV 다운로드를 요청했습니다.'};
 $('copy-csv').onclick=async()=>{$('export-msg').textContent=await copy(csv())?'CSV를 복사했습니다.':'복사할 수 없습니다. CSV 다운로드를 이용하세요.'};

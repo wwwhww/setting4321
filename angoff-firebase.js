@@ -115,12 +115,25 @@ window.Angoff = (() => {
  }
  const applicable=(records,cfg)=>records.filter(x=>x.q<=cfg.n&&active(cfg,x.g,x.m));
  const median=xs=>{const a=[...xs].sort((x,y)=>x-y);return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null};
+ const mean=xs=>xs.length?xs.reduce((s,v)=>s+v,0)/xs.length:null;
+ // 새 컷은 문항별 산술평균을 합산. 기존 v와 cuts는 중앙값 기준 호환 데이터로 보존.
+ function scoreSummary(x){
+  const per=x.per||[],legacy=per.length>0&&!per.every(p=>p.mean&&keys.every(k=>Object.prototype.hasOwnProperty.call(p.mean,k)));
+  const itemValues=per.map(p=>({q:p.q,n:p.n,values:legacy?p.v:p.mean}));
+  const answered=itemValues.filter(p=>keys.every(k=>Number.isFinite(p.values?.[k])));
+  const covered=answered.length;
+  const sums=Object.fromEntries(keys.map(k=>[k,covered?answered.reduce((sum,p)=>sum+p.values[k],0):null]));
+  const subtotal=Object.fromEntries(keys.map(k=>[k,covered?sums[k]/100:null]));
+  const percent=Object.fromEntries(keys.map(k=>[k,covered?sums[k]/covered:null]));
+  const points=Object.fromEntries(keys.map(k=>[k,covered===x.n&&covered>0?subtotal[k]:null]));
+  return {legacy,covered,percent,points,subtotal,itemValues};
+ }
  function summarize(records,cfg,round){
   const applicableRows=applicable(records,cfg).filter(x=>x.r===round);
   const n=cfg.n,t=total(cfg),expected=n*t,byItem=new Map();
   for(let q=1;q<=n;q++)byItem.set(q,[]);
   for(const rec of applicableRows)byItem.get(rec.q).push(rec);
-  const per=Array.from({length:n},(_,i)=>{const q=i+1,rows=byItem.get(q);return {q,n:rows.length,v:Object.fromEntries(keys.map(k=>[k,median(rows.map(x=>x[k]))]))}});
+  const per=Array.from({length:n},(_,i)=>{const q=i+1,rows=byItem.get(q);return {q,n:rows.length,v:Object.fromEntries(keys.map(k=>[k,median(rows.map(x=>x[k]))])),mean:Object.fromEntries(keys.map(k=>[k,mean(rows.map(x=>x[k]))]))}});
   const cuts=Object.fromEntries(keys.map(k=>{const v=per.map(x=>x.v[k]).filter(v=>v!==null);return [k,v.length?v.reduce((a,b)=>a+b,0)/v.length:null]}));
   const invalid=applicableRows.filter(x=>!ordered(x));
   return {round,n,total:t,expected,done:applicableRows.length,complete:applicableRows.length===expected&&per.every(x=>x.n===t),cuts,per,invalid};
@@ -134,6 +147,7 @@ window.Angoff = (() => {
    const records=flatten((await sdk.get(room('ratings'))).val());const result=summarize(records,cfg,round);
    if(!result.complete)throw Error('선택한 라운드의 전체 문항과 위원 응답이 아직 완료되지 않았습니다.');
    if(result.invalid.length)throw Error('수준 경계 순서가 맞지 않는 판정 '+result.invalid.length+'건을 먼저 확인해 주세요.');
+   // per[].mean에는 새 기준점수용 문항별 산술평균을 확정 시점에 저장합니다.
    const final={round,n:cfg.n,total:result.total,expected:result.expected,cuts:result.cuts,per:result.per,sizes:cfg.sizes,method:'item-median-mean',at:Date.now()};
    await sdk.set(room('final'),final);return final;
   }catch(e){try{await sdk.set(room('config/locked'),false)}catch(unlockError){}throw e}
@@ -144,6 +158,6 @@ window.Angoff = (() => {
   return sdk.update(room(),{final:null,'config/locked':false});
  }
  return {init,onConnection,onConfig:(cb,e)=>onPath('config',v=>{currentConfig=normalized(v);cb(currentConfig)},e),onClaims:(cb,e)=>onPath('claims',cb,e),onRatings:(cb,e)=>onPath('ratings',v=>cb(flatten(v)),e),onFinal:(cb,e)=>onPath('final',cb,e),
-  open,create,claim,release,watchMine,save,saveBatch,setConfig,finalize,reopen,summarize,applicable,makeConfig,normalized,counts,total,countFor,active,seats,ordered,clear:()=>sdk.remove(room('ratings')),
+  open,create,claim,release,watchMine,save,saveBatch,setConfig,finalize,reopen,summarize,scoreSummary,applicable,makeConfig,normalized,counts,total,countFor,active,seats,ordered,clear:()=>sdk.remove(room('ratings')),
   roomId:()=>roomId,getRoomId,setRoomId,user:()=>uid,connected:()=>online,validId,validSeat,validRound,validQuestion,full,err,flatten,MAX_G,MAX_M,MAX_TOTAL};
 })();
